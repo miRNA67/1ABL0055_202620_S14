@@ -19,12 +19,13 @@ Al finalizar la sesión, el estudiante procesa lecturas shotgun Nanopore de suel
 10. Envío de los análisis en línea (eggNOG-mapper y antiSMASH)
 11. Anotación funcional: categorías COG y rutas metabólicas de KEGG
 12. Rasgos de promoción del crecimiento vegetal (búsqueda dirigida y PGPg_finder)
-13. Genes de resistencia y de virulencia (RGI y ABRicate)
+13. Genes de resistencia y de virulencia (ResFinder y ABRicate)
 14. Plásmidos (MOB-suite)
 15. Clústeres de metabolitos secundarios (antiSMASH)
 16. Análisis de las muestras de su grupo
 
 > **De las semanas anteriores a la Semana 14:**
+> - **Semana 04:** control de calidad, limpieza de lecturas y Kraken2 sobre un aislamiento.
 > - **Semana 05:** ensamblaje con Flye, métricas con QUAST y validación con CheckM, siempre sobre **un solo genoma**.
 > - **Semana 06:** anotación con Bakta, KEGG, búsqueda de genes PGP, PGPg_finder, resistencia, virulencia, plásmidos y antiSMASH, también sobre **un solo genoma**.
 > - **Semana 13:** perfil 16S completo con EMU de los suelos de lomas y de la rizosfera de arándano.
@@ -67,7 +68,7 @@ flowchart LR
         C --> D["KEGG Mapper Reconstruct"]
         B --> E["Genes PGP (búsqueda dirigida)"]
         A --> F["PGPg_finder (las dos muestras)"]
-        A --> G["RGI (CARD) + ABRicate (VFDB)"]
+        A --> G["ResFinder + ABRicate (VFDB)"]
         A --> H["MOB-suite (plásmidos)"]
         A --> I["antiSMASH (contigs ≥ 5 kb)"]
     end
@@ -124,8 +125,8 @@ CheckM2 v1.0.2 https://github.com/chklovski/CheckM2
 Bakta v1.12.1 https://github.com/oschwengers/bakta
    - **Descripción:** anotador usado en la Semana 06. Con la opción `--meta` predice los genes en modo metagenoma, sin entrenar el predictor con un genoma único.
 
-RGI v6 (CARD) https://card.mcmaster.ca
-   - **Descripción:** *Resistance Gene Identifier*. Predice genes de resistencia a antimicrobianos comparando las proteínas predichas con los modelos curados de la base CARD, y clasifica cada hallazgo como *Perfect*, *Strict* o *Loose*.
+ResFinder v4 https://github.com/genomicepidemiology/resfinder
+   - **Descripción:** identifica genes **adquiridos** de resistencia a antimicrobianos y predice el fenotipo asociado; incluye DisinFinder (resistencia a desinfectantes). Ya usado en la Semana 06.
 
 ABRicate v1.0.1 https://github.com/tseemann/abricate
    - **Descripción:** búsqueda por BLAST de genes de virulencia (VFDB) en contigs; ya usado en la Semana 06.
@@ -1018,7 +1019,7 @@ Un bin de calidad media o alta (CheckM2: completitud ≥ 50 % y contaminación <
 4. **Complete la calidad MIMAG.** CheckM2 solo estima completitud y contaminación. Para que un MAG sea de **alta calidad**, MIMAG exige además los genes rRNA **5S, 16S y 23S** y tRNA para **al menos 18 aminoácidos**. Revíselos en la tabla de Bakta (`grep -w rRNA` y `grep -w tRNA` sobre el `.tsv`). En los MAGs suelen faltar los rRNA: el operón ribosomal se repite en el genoma, queda en contigs cortos con otra cobertura y MetaBAT2 no lo asigna al bin.
 5. **Analícelo como en la Semana 06,** según el interés de su muestra:
    - **Rasgos PGP:** búsqueda dirigida y PGPg_finder (sección 7 de la Semana 06).
-   - **Resistencia y virulencia:** ResFinder o RGI y ABRicate (sección 10).
+   - **Resistencia y virulencia:** ResFinder y ABRicate (sección 10).
    - **Plásmidos:** MOB-suite (sección 11). Tenga en cuenta que los plásmidos casi nunca quedan dentro de un bin, porque su cobertura difiere de la del cromosoma.
    - **Metabolitos secundarios:** antiSMASH con el GenBank del MAG (sección 9).
 6. **Compare con genomas de referencia (opcional):** OrthoVenn3 con el proteoma del MAG y las cepas de su especie (sección 12 de la Semana 06).
@@ -1340,56 +1341,48 @@ FLUORIDE_DETOXIFICATION 10
 
 ## 13. Genes de resistencia y de virulencia
 
-### Genes de resistencia con RGI (CARD)
+### Genes adquiridos de resistencia con ResFinder
 
 ```bash
-cd ~/metagenomics/shotgun/09_resistencia
+cd ~/metagenomics/shotgun
 
-conda activate resistance
+conda activate resfinder
 
-rgi load --card_json /data/db/card/card.json --local
+run_resfinder.py -ifa 04_ensamblaje/MC3_flye.fasta -o 09_resistencia/MC3_resfinder -s "Other" --acquired -l 0.6 -t 0.8 -db_res "$CGE_RESFINDER_RES_PATH" --disinfectant -db_disinf "$CGE_DISINFINDER_PATH"
 ```
 
 > **Comentario:**
-> - RGI se ejecuta **dentro** de `09_resistencia`, porque `rgi load --local` crea en la carpeta actual una copia local de la base CARD (`localDB/`), y `rgi main --local` la busca ahí.
-> - `rgi load`: carga la base CARD desde el archivo `card.json` del servidor.
+> - Mismo comando de la Semana 06 (sección 10), ahora sobre los contigs del metagenoma.
+> - `-s "Other"`: no se indica especie. En un metagenoma hay muchas especies a la vez, así que no se usa PointFinder (mutaciones cromosómicas de especies clínicas).
+> - `--acquired`: busca genes **adquiridos** de resistencia. `-l 0.6 -t 0.8`: cobertura mínima de 60 % e identidad mínima de 80 % respecto al gen de referencia.
+> - `--disinfectant`: busca además genes de resistencia a desinfectantes (DisinFinder).
+> - Al activar el entorno `resfinder` se definen las variables con las rutas de las bases de datos (`$CGE_RESFINDER_RES_PATH`, `$CGE_DISINFINDER_PATH`).
 
 ```bash
-rgi main --input_sequence ../04_ensamblaje/MC3_flye.fasta --output_file MC3_rgi --input_type contig --low_quality --local --clean --num_threads 10
+cat 09_resistencia/MC3_resfinder/ResFinder_results_tab.txt
+
+grep -w "Resistant" 09_resistencia/MC3_resfinder/pheno_table.txt
 ```
 
 > **Comentario:**
-> - `--input_type contig`: la entrada son contigs; RGI predice los genes con Prodigal.
-> - `--low_quality`: usa la predicción de genes para contigs cortos o fragmentados, adecuada para un metagenoma (detecta genes incompletos en los extremos de los contigs).
-> - `--local`: usa la base cargada en `localDB/`.
-> - `--clean`: borra los archivos temporales.
-> - Genera `MC3_rgi.txt` (tabla) y `MC3_rgi.json`.
+> - **Qué revisar en la salida:** `ResFinder_results_tab.txt` tiene una fila por gen encontrado, con su identidad, cobertura, contig, posición y fenotipo (columnas explicadas en la Semana 06). `pheno_table.txt` lista los antimicrobianos con resistencia predicha.
+> - **Fíjese en el contig de cada gen** y crúcelo con MOB-suite (sección 14): un gen adquirido en un plásmido conjugativo puede transferirse entre las especies de la comunidad.
+> - Una tabla vacía es un resultado frecuente en suelos: ResFinder solo detecta genes adquiridos muy parecidos (≥ 80 % de identidad) a los de bacterias de importancia clínica. No descarta genes de resistencia **intrínsecos** (bombas de eflujo, β-lactamasas cromosómicas), que el suelo alberga en abundancia; búsquelos en la anotación de Bakta, como en la Semana 06 (`grep -i -E "lactamase|resistance|efflux"`).
+
+**Resultado con MC3:**
 
 ```bash
-awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i} {print $c["Contig"], $c["Cut_Off"], $c["Best_Hit_ARO"], $c["Best_Identities"], $c["Drug Class"]}' MC3_rgi.txt | column -t -s $'\t' | head -n 30
+cat 09_resistencia/MC3_resfinder/ResFinder_results_tab.txt
 
-tail -n +2 MC3_rgi.txt | cut -f 6 | sort | uniq -c
-```
+grep -w "Resistant" 09_resistencia/MC3_resfinder/pheno_table.txt
 
-> **Comentario:**
-> - **Comando:** el primero muestra, por cada gen detectado, el contig, la categoría del hallazgo, el gen de CARD más parecido, su porcentaje de identidad y la clase de antibiótico. El segundo quita el encabezado (`tail -n +2`) y cuenta los hallazgos por categoría (columna 6, `Cut_Off`).
-> - **Qué revisar en la salida:**
->   - `Cut_Off`: `Perfect` (idéntico a una secuencia de referencia de CARD), `Strict` (supera el umbral de similitud curado para ese gen). Sin la opción `--include_loose`, RGI no reporta los hallazgos `Loose`, de baja similitud.
->   - Muchos hallazgos en suelo serán genes **intrínsecos** de bacterias ambientales (bombas de eflujo, β-lactamasas cromosómicas de *Pseudomonas* o *Stenotrophomonas*, genes de resistencia a glicopéptidos de actinobacterias productoras de antibióticos). El suelo es el reservorio natural de los genes de resistencia: muchos de los que hoy circulan en clínica salieron de él.
->   - Fíjese en qué contig está cada gen y crúcelo con MOB-suite (sección 14).
-
-
-**Resultado con MC3 — RGI (primeras filas):**
-
-```bash
-tail -n +2 09_resistencia/MC3_rgi.txt | cut -f 6 | sort | uniq -c
-
-     23 Strict
+Resistance gene Identity        Alignment Length/Gene Length    Coverage        Position in reference   Contig  Position in contig      Phenotype       Accession no.
 ```
 
 > **Comentario (MC3):**
-> - RGI encontró 23 hallazgos, todos `Strict` y ninguno `Perfect`, con identidades de 32 a 80 %: bombas de eflujo (`adeF`, `AbaQ`), genes de vancomicina distantes (`vanY`, `vanT`, típicos de bacterias lácticas, intrínsecamente resistentes a glicopéptidos), `rsmA` y `soxR` de *Pseudomonas*. Ninguno es un gen adquirido idéntico a uno clínico.
-
+> - La tabla solo tiene el encabezado y `grep` no devuelve ninguna línea: **ResFinder no encontró genes adquiridos de resistencia** ni antimicrobianos con resistencia predicha en el masato.
+> - Esto no significa que la comunidad no tenga genes de resistencia. En la anotación de Bakta sí aparecen bombas de eflujo y genes relacionados con la resistencia a glicopéptidos, propios de bacterias lácticas, que son intrínsecamente resistentes a la vancomicina. Son genes **intrínsecos**, del cromosoma de esas especies, y ResFinder no los busca.
+> - Desde el punto de vista de la inocuidad del alimento, el resultado relevante es la ausencia de genes adquiridos, que son los que pueden transferirse a otras bacterias.
 
 ### Genes de virulencia con ABRicate (VFDB)
 
@@ -1444,7 +1437,7 @@ awk -F'\t' 'NR==FNR{if($1!~/^#/ && $4=="Y") circ[$1]=1; next} FNR>1 && $2=="plas
 > **Comentario:**
 > - **Comando:** `awk` lee dos archivos. Mientras lee el primero (`NR==FNR`, `assembly_info.txt` de Flye), guarda los nombres de los contigs circulares. Luego, en el `contig_report.txt` de MOB-suite, imprime los contigs clasificados como plásmido, su tamaño, su grupo y si Flye los circularizó.
 > - **Qué revisar en la salida:** un contig que MOB-suite reconoce como plásmido **y** que Flye cerró en círculo es, con mucha probabilidad, un plásmido completo. Los contigs circulares que MOB-suite no reconoce (sección 7) pueden ser plásmidos sin replicón conocido, frecuentes en bacterias ambientales, o genomas de fagos.
-> - Revise si alguno de los genes de resistencia de RGI o de virulencia de ABRicate está en un contig plasmídico: un gen en un plásmido movilizable o conjugativo puede transferirse entre especies del suelo.
+> - Revise si alguno de los genes de resistencia de ResFinder o de virulencia de ABRicate está en un contig plasmídico: un gen en un plásmido movilizable o conjugativo puede transferirse entre especies del suelo.
 
 
 
@@ -1557,8 +1550,7 @@ Repita las secciones 3 a 15 con sus dos muestras: **una propia**, que su grupo e
 │   ├── genomas/                       # Ensamblajes copiados para PGPg_finder
 │   └── pgpg/                          # Tablas y mapas de calor
 ├── 09_resistencia/
-│   ├── localDB/                       # Base CARD local de RGI
-│   ├── *_rgi.txt, *_rgi.json          # Genes de resistencia (RGI)
+│   ├── *_resfinder/                   # Genes adquiridos de resistencia (ResFinder)
 │   └── *_vfdb.tab                     # Genes de virulencia (ABRicate)
 ├── 10_plasmidos/
 │   └── *_mob/                         # contig_report.txt, mobtyper_results.txt
