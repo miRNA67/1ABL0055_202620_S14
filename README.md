@@ -458,32 +458,6 @@ Loading database information... done.
 > - **Resultado:** `Loading database information` tardó ~6 min, el tiempo de leer los 87 GB de la base a la RAM. La clasificación de las 62 239 lecturas tomó **8 segundos**. Kraken2 clasificó el 99,56 % de las lecturas: casi todas las bacterias del masato tienen genomas de referencia. En un suelo, este porcentaje será mucho menor.
 > - No se usa `--memory-mapping` (leer la base desde el disco sin cargarla): en este servidor esa opción hizo que Kraken2 leyera a ~8 MB/s y tardara más de una hora.
 
-### Clasificar sus muestras por turnos y compartir los reportes
-
-Kraken2 carga la base completa en la RAM: **87 GB por proceso**, casi la mitad de la memoria del servidor. Por eso solo puede correr **un grupo a la vez**. El docente indica el turno de cada grupo; espere el suyo.
-
-```bash
-kraken2 --db /data/db/kraken2/k2_pluspf --threads 10 --use-names --output 03_kraken2/MC3.kraken --report 03_kraken2/MC3.report 02_lecturas/MC3_final.fastq.gz
-```
-
-> **Comentario:** clasifique **solo su muestra propia** (cambie `MC3` por ella). Tarda ~7 minutos. Al terminar, avise al docente para que pase el turno al grupo siguiente. Son 6 turnos, ~45 minutos en total.
-
-Suba su reporte a la carpeta común, para que los demás grupos lo usen:
-
-```bash
-cp 03_kraken2/MC3.report /data/2026_2/metagenomics/shotgun/kraken2/
-
-ls -lh /data/2026_2/metagenomics/shotgun/kraken2/
-```
-
-Cuando su grupo par haya subido su reporte, cópielo desde la carpeta común (cambie `M3_P2` por la muestra de su par):
-
-```bash
-cp /data/2026_2/metagenomics/shotgun/kraken2/M3_P2.report 03_kraken2/
-```
-
-> **Comentario:** solo se comparten los `.report` (unos KB), no los `.kraken` (una línea por lectura, cientos de MB). No sobrescriba el reporte de otro grupo: si su muestra ya está en la carpeta común, cópiela en vez de volver a clasificarla.
-
 ### Lecturas por dominio
 
 
@@ -537,61 +511,6 @@ Descargue los dos archivos `.report`, entre a https://fbreitwieser.shinyapps.io/
 
 **Figura 7.** Pestaña *Comparison* de Pavian a nivel de género, con las dos muestras del grupo.
 
-### Comparar el perfil shotgun con el perfil 16S de la Semana 13
-
-La misma muestra de suelo se analizó con dos métodos. El 16S amplifica un solo gen de bacterias y arqueas; el shotgun secuencia todo el ADN sin amplificar. Compare los géneros dominantes de cada método.
-
-**Géneros bacterianos según Kraken2 (shotgun):**
-
-
-> **Comentario:**
-> - **Comando:** el reporte recorre el árbol de arriba abajo. Cada vez que encuentra un dominio (`$4=="D"`), `awk` guarda su nombre en `dom`, y si es *Bacteria*, guarda sus lecturas en `b`. Luego, para cada género que cuelga de *Bacteria*, guarda sus lecturas. Al final divide las lecturas de cada género entre las de *Bacteria* y multiplica por 100.
-> - Así el porcentaje es **sobre las lecturas bacterianas**, no sobre todas las lecturas: es la escala comparable con EMU, que solo ve bacterias y arqueas. `sort -k2,2gr` ordena de mayor a menor y `head -n 15` deja los 15 primeros géneros.
-> - `LC_ALL=C`: igual que en la Semana 13, evita que la configuración en español del servidor lea mal los decimales.
-
-
-**Resultado con MC3 — géneros bacterianos según Kraken2:**
-
-```bash
-LC_ALL=C awk -F'\t' '{n=$6; gsub(/^ +/,"",n)} $4=="D"{dom=n; if(n=="Bacteria") b=$2} $4=="G" && dom=="Bacteria"{r[n]=$2} END{for(g in r) printf "%s\t%.2f\n", g, r[g]/b*100}' 03_kraken2/MC3.report | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
-
-Carnobacterium  41.87
-Pseudomonas     29.08
-Leuconostoc     24.07
-Brochothrix     3.87
-Enterococcus    0.24
-Variovorax      0.16
-Exiguobacterium 0.07
-Rhodococcus     0.07
-Phyllobacterium 0.05
-Vagococcus      0.05
-Arthrobacter    0.04
-Lacticaseibacillus      0.03
-Psychrobacter   0.03
-Paenarthrobacter        0.02
-Streptococcus   0.02
-```
-
-> **Comentario (MC3):**
-> - Tres géneros suman el 95 % de las lecturas bacterianas: *Carnobacterium* (41,9 %), *Pseudomonas* (29,1 %) y *Leuconostoc* (24,1 %).
-> - **Contraste con el 16S de la misma muestra:** el perfil EMU de MC3 era ~50 % *Exiguobacterium* y ~33 % *Leuconostoc*, con *Carnobacterium* y *Pseudomonas* como minoritarios. En el shotgun, *Exiguobacterium* cae a 0,07 %. *Leuconostoc* coincide entre métodos; *Exiguobacterium* no. Es un caso extremo de lo que se discute abajo: el resultado depende del método, y conviene confirmarlo con una tercera evidencia (los MAGs y metaQUAST de las secciones 7 y 8 apuntan en la misma dirección que Kraken2).
-
-**Géneros según EMU (16S, Semana 13), para la misma muestra (con sus muestras):**
-
-```bash
-LC_ALL=C awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; next} $c["tax_id"] ~ /^[0-9]+$/ {g=($c["genus"]=="") ? "Sin_genero" : $c["genus"]; a[g]+=$c["abundance"]*100} END{for(g in a) printf "%s\t%.2f\n", g, a[g]}' /data/2026_2/metagenomics/metataxonomic/taxonomy/grupoN/barcodeXX_rel-abundance.tsv | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
-```
-
-> **Comentario:**
-> - **Comando:** lee la tabla de EMU de la Semana 13 de la misma muestra, ubica las columnas por su nombre, omite las filas que no son taxones (`unmapped`, `mapped_unclassified`...) y suma la abundancia de todas las especies de cada género.
-> - Este paso se hace con sus muestras de suelo (MC3 no tiene tabla de EMU en el servidor). Cambie `grupoN` y `barcodeXX` por la carpeta y el barcode de su muestra en la Semana 13 (tabla de la sección 16). Si no recuerda la carpeta, búsquela con `ls /data/2026_2/metagenomics/metataxonomic/taxonomy/grupo*/`.
-> - **Qué comparar:** ¿coinciden los géneros más abundantes? Las diferencias son esperables y tienen causas conocidas:
->   - **Número de copias del operón ribosomal:** el 16S cuenta copias del gen; un género con 10 copias por genoma aparece sobrerrepresentado frente a uno con 1 o 2. El shotgun cuenta ADN, proporcional al tamaño del genoma.
->   - **Sesgo de los primers:** los primers 27F/1492R no amplifican igual a todos los grupos; el shotgun no amplifica.
->   - **Base de datos:** EMU compara contra 16S de RefSeq y rrnDB; Kraken2, contra genomas completos de RefSeq. Un género con muchos 16S descritos pero pocos genomas secuenciados aparece en EMU y falta en Kraken2.
->   - **Resolución:** Kraken2 asigna las lecturas ambiguas a un rango superior (familia u orden), así que sus porcentajes por género suman bastante menos de 100 %.
-
-> **Punto de control:** Elabore una tabla con los 10 géneros más abundantes de cada método para cada muestra. ¿Qué filos dominan según cada método? ¿Qué grupos detecta el shotgun que el 16S no puede detectar (hongos, virus)?
 
 ## 7. Ensamblaje del metagenoma con Flye y metaMDBG
 
