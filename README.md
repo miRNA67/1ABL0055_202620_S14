@@ -1393,8 +1393,6 @@ conda activate abricate
 
 abricate --db vfdb --minid 80 --mincov 80 --threads 10 04_ensamblaje/MC3_flye.fasta > 09_resistencia/MC3_vfdb.tab
 
-abricate --db vfdb --minid 80 --mincov 80 --threads 10 >
-
 cut -f 2,3,4,6,10,11,14 09_resistencia/MC3_vfdb.tab | column -t -s $'\t'
 
 abricate --summary 09_resistencia/MC3_vfdb.tab
