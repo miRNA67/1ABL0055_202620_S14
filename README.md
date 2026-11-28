@@ -27,6 +27,7 @@ Al finalizar la sesión, el estudiante procesa lecturas shotgun Nanopore de suel
 > **De las semanas anteriores a la Semana 14:**
 > - **Semana 05:** ensamblaje con Flye, métricas con QUAST y validación con CheckM, siempre sobre **un solo genoma**.
 > - **Semana 06:** anotación con Bakta, KEGG, búsqueda de genes PGP, PGPg_finder, resistencia, virulencia, plásmidos y antiSMASH, también sobre **un solo genoma**.
+> - **Semana 13:** perfil 16S completo con EMU de los suelos de lomas y de la rizosfera de arándano.
 >
 > Esta práctica junta todo eso, pero el punto de partida cambia: el FASTQ ya no proviene de una bacteria aislada, sino de **todo el ADN extraído del suelo**. Cada lectura puede venir de una especie distinta, y de la mayoría de esas especies hay muy pocas lecturas. Por eso el ensamblaje queda fragmentado, la mayor parte de los contigs no se agrupa en ningún MAG y la anotación describe el **potencial de la comunidad**, no el de un organismo.
 
