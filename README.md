@@ -22,12 +22,11 @@ Al finalizar la sesión, el estudiante procesa lecturas shotgun Nanopore de suel
 13. Genes de resistencia y de virulencia (RGI y ABRicate)
 14. Plásmidos (MOB-suite)
 15. Clústeres de metabolitos secundarios (antiSMASH)
+16. Análisis de las muestras de su grupo
 
 > **De las semanas anteriores a la Semana 14:**
-> - **Semana 04:** control de calidad, limpieza de lecturas y Kraken2 sobre un aislamiento.
 > - **Semana 05:** ensamblaje con Flye, métricas con QUAST y validación con CheckM, siempre sobre **un solo genoma**.
 > - **Semana 06:** anotación con Bakta, KEGG, búsqueda de genes PGP, PGPg_finder, resistencia, virulencia, plásmidos y antiSMASH, también sobre **un solo genoma**.
-> - **Semana 13:** perfil 16S completo con EMU de los suelos de lomas y de la rizosfera de arándano.
 >
 > Esta práctica junta todo eso, pero el punto de partida cambia: el FASTQ ya no proviene de una bacteria aislada, sino de **todo el ADN extraído del suelo**. Cada lectura puede venir de una especie distinta, y de la mayoría de esas especies hay muy pocas lecturas. Por eso el ensamblaje queda fragmentado, la mayor parte de los contigs no se agrupa en ningún MAG y la anotación describe el **potencial de la comunidad**, no el de un organismo.
 
@@ -223,27 +222,12 @@ total 3,3G
 > - `MC3` y `MT4` son masatos comercial y tradicional.
 > - Cada archivo tiene ~340 MB: unas cien veces más datos que un barcode de 16S de la Semana 13 (5 MB).
 
-Cada grupo trabaja con **dos muestras**: una propia, que extrajo y secuenció, y una de su grupo par de la Semana 13. Los dos grupos de un par analizan muestras comparables (dos puntos de lomas o dos cordilleras):
-
-| Par | Grupo | Muestra propia | Muestra del grupo par | Comparación |
-|---|---|---|---|---|
-| G1 + G4 | 1 | M3_P1 | M3_P2 (G4) | Punto P1 frente a P2 |
-| | 4 | M3_P2 | M3_P1 (G1) | Punto P2 frente a P1 |
-| G3 + G5 | 3 | M6_P1 | M5_P2 (G5) | Punto P1 frente a P2 |
-| | 5 | M5_P2 | M6_P1 (G3) | Punto P2 frente a P1 |
-| G2 + G6 | 2 | 1R4 (Cordillera Negra) | 2R2 (G6, Cordillera Blanca) | Negra frente a Blanca |
-| | 6 | 2R2 (Cordillera Blanca) | 1R4 (G2, Cordillera Negra) | Blanca frente a Negra |
-
-> **Comentario:**
-> - **Kraken2:** cada grupo clasifica **solo su muestra propia** y sube el reporte a la carpeta común (sección 6); el reporte de la segunda muestra lo copia de ahí, porque lo generó su grupo par.
-> - Los dos grupos de cada par analizan las mismas dos muestras: sus resultados deben coincidir. Si no coinciden, alguno cambió un parámetro.
-> - `MC3` es la muestra demostrativa de la guía. `3R3`, `4R4` y `MT4` quedan como muestras opcionales.
-> - En toda la guía, los comandos están escritos con `M3_P1` y `1R4` como ejemplo. Cambie los nombres de las muestras por los suyos.
+En esta guía, todos los comandos y salidas corresponden a la muestra demostrativa **MC3**. Cada grupo repite el análisis con sus dos muestras, que se indican al final de la guía (sección 16).
 
 ### Crear la estructura de carpetas
 
 ```bash
-mkdir -p ~/metagenomics/shotgun/{01_qc/nanoplot_crudo,02_lecturas,03_kraken2,04_ensamblaje,05_binning/M3_P1_bins,05_binning/1R4_bins,06_bakta,07_kegg,08_pgp/genomas,09_resistencia,10_plasmidos,11_antismash}
+mkdir -p ~/metagenomics/shotgun/{01_qc/nanoplot_crudo,02_lecturas,03_kraken2,04_ensamblaje,05_binning/MC3_flye_bins,05_binning/MC3_metamdbg_bins,06_bakta,07_kegg,08_pgp/genomas,09_resistencia,10_plasmidos,11_antismash}
 
 cd ~/metagenomics/shotgun
 ```
@@ -251,7 +235,7 @@ cd ~/metagenomics/shotgun
 > **Comentario:**
 > - Las llaves `{...}` crean varias carpetas en un solo comando; `-p` crea las intermedias y no da error si alguna ya existe.
 > - Las carpetas están numeradas en el orden del análisis, como en la Semana 13. **Todos los comandos de esta guía se ejecutan desde `~/metagenomics/shotgun`**, con rutas relativas a esta carpeta. Si cierra la terminal, vuelva a entrar con `cd ~/metagenomics/shotgun`.
-> - Cambie `M3_P1` y `1R4` en `05_binning/` por sus muestras.
+> - Al trabajar con sus muestras, cree una carpeta de bins por muestra y ensamblador (por ejemplo, `05_binning/M3_P1_flye_bins`).
 
 ```bash
 tree -L 1 ~/metagenomics/shotgun
@@ -267,31 +251,20 @@ conda activate quality
 
 > **Comentario:** activa el entorno de NanoPlot, MultiQC, chopper y seqkit (el mismo de la Semana 13).
 
-### Reporte de NanoPlot de la muestra M3_P1
+### Reporte de NanoPlot de la muestra MC3
 
 ```bash
-NanoPlot -t 10 --fastq /data/2026_2/metagenomics/shotgun/fastq/M3_P1.fastq.gz --only-report -p M3_P1_ -o 01_qc/nanoplot_crudo
+NanoPlot -t 10 --fastq /data/2026_2/metagenomics/shotgun/fastq/MC3.fastq.gz --only-report -p MC3_ -o 01_qc/nanoplot_crudo
 ```
 
 > **Comentario:**
-> - Mismos parámetros que en la Semana 13. El prefijo `-p M3_P1_` evita que la segunda muestra sobrescriba los archivos de la primera.
+> - Mismos parámetros que en la Semana 13. El prefijo `-p MC3_` evita que la segunda muestra sobrescriba los archivos de la primera.
 > - Tarda más que con el 16S: el archivo tiene decenas de miles de lecturas de varios kb.
 
-### Reporte de NanoPlot de la muestra 1R4
-
-```bash
-NanoPlot -t 10 --fastq /data/2026_2/metagenomics/shotgun/fastq/1R4.fastq.gz --only-report -p 1R4_ -o 01_qc/nanoplot_crudo
-```
 
 ### Revisar las estadísticas de cada muestra
 
-```bash
-cat 01_qc/nanoplot_crudo/M3_P1_NanoStats.txt
-```
 
-```bash
-cat 01_qc/nanoplot_crudo/1R4_NanoStats.txt
-```
 
 > **Comentario:**
 > - La estructura del reporte es la misma que en la Semana 13: resumen general, lecturas sobre cada umbral de calidad y las cinco lecturas de mayor calidad y longitud.
@@ -300,7 +273,7 @@ cat 01_qc/nanoplot_crudo/1R4_NanoStats.txt
 > - **Total bases** es el dato que más pesa en un metagenoma: con ~1 Gb repartida entre miles de especies del suelo, solo las más abundantes tendrán cobertura suficiente para ensamblarse.
 
 
-**Ejemplo con MC3 — estadísticas de NanoPlot:**
+**Resultado con MC3 — estadísticas de NanoPlot:**
 
 ```bash
 cat 01_qc/nanoplot_crudo/MC3_NanoStats.txt
@@ -351,11 +324,8 @@ multiqc 01_qc/nanoplot_crudo -o 01_qc/multiqc_crudo -n shotgun_multiqc_crudo
 
 ## 4. Filtrado por calidad y longitud con chopper
 
-### Filtrar la muestra M3_P1
+### Filtrar la muestra MC3
 
-```bash
-chopper -i /data/2026_2/metagenomics/shotgun/fastq/M3_P1.fastq.gz -q 10 -l 1000 --threads 10 | gzip > 02_lecturas/M3_P1_chopper.fastq.gz
-```
 
 > **Comentario:**
 > - `-q 10`: conserva las lecturas con calidad media ≥ Q10, igual que en la Semana 13.
@@ -364,14 +334,9 @@ chopper -i /data/2026_2/metagenomics/shotgun/fastq/M3_P1.fastq.gz -q 10 -l 1000 
 > - Al terminar, chopper informa cuántas lecturas conservó (`Kept ... reads out of ...`). Anótelo.
 > - No se usa Porechop: las lecturas ya salieron del *basecalling* con Dorado sin adaptadores ni barcodes.
 
-### Filtrar la muestra 1R4
-
-```bash
-chopper -i /data/2026_2/metagenomics/shotgun/fastq/1R4.fastq.gz -q 10 -l 1000 --threads 10 | gzip > 02_lecturas/1R4_chopper.fastq.gz
-```
 
 
-**Ejemplo con MC3 — chopper:**
+**Resultado con MC3 — chopper:**
 
 ```bash
 chopper -i /data/2026_2/metagenomics/shotgun/fastq/MC3.fastq.gz -q 10 -l 1000 --threads 10 | gzip > 02_lecturas/MC3_chopper.fastq.gz
@@ -394,11 +359,8 @@ which minimap2 samtools
 
 > **Comentario:** activa el entorno `shotgun`, que reúne minimap2, samtools, Kraken2, KrakenTools, Krona, Flye, QUAST y MetaBAT2: se usa hasta la sección 8. `which` muestra la ruta de cada programa y confirma que el entorno se activó bien.
 
-### Retirar las lecturas humanas de M3_P1
+### Retirar las lecturas humanas de MC3
 
-```bash
-minimap2 -ax map-ont -t 10 /data/BL16/nanopore/shotgun_24_1/homo/homo_index.mmi 02_lecturas/M3_P1_chopper.fastq.gz | samtools fastq -n -f 4 - | gzip > 02_lecturas/M3_P1_sin_humano.fastq.gz
-```
 
 > **Comentario:**
 > - `minimap2 -ax map-ont`: alinea lecturas Nanopore y escribe el resultado en formato SAM. El índice `.mmi` es el genoma humano ya indexado, para no rehacerlo cada vez.
@@ -406,14 +368,9 @@ minimap2 -ax map-ont -t 10 /data/BL16/nanopore/shotgun_24_1/homo/homo_index.mmi 
 > - En la guía del semestre anterior también se retiraba el genoma bovino; aquí no hace falta, porque las muestras son de suelo.
 > - El ADN de la planta (arándano o *Gorgonidium*) **no** se retira: no hay un genoma de referencia de esas especies en el servidor. Esas lecturas quedarán, sobre todo, como no clasificadas en Kraken2.
 
-### Retirar las lecturas humanas de 1R4
-
-```bash
-minimap2 -ax map-ont -t 10 /data/BL16/nanopore/shotgun_24_1/homo/homo_index.mmi 02_lecturas/1R4_chopper.fastq.gz | samtools fastq -n -f 4 - | gzip > 02_lecturas/1R4_sin_humano.fastq.gz
-```
 
 
-**Ejemplo con MC3 — lecturas humanas (últimas líneas de la salida):**
+**Resultado con MC3 — lecturas humanas (últimas líneas de la salida):**
 
 ```bash
 minimap2 -ax map-ont -t 10 /data/BL16/nanopore/shotgun_24_1/homo/homo_index.mmi 02_lecturas/MC3_chopper.fastq.gz | samtools fastq -n -f 4 - | gzip > 02_lecturas/MC3_sin_humano.fastq.gz
@@ -436,15 +393,14 @@ samtools: /opt/anaconda3/envs/shotgun/bin/../lib/libtinfow.so.6: no version info
 ### Dar nombres únicos a las lecturas
 
 ```bash
-seqkit replace -p '.+' -r 'M3_P1_{nr}' 02_lecturas/M3_P1_sin_humano.fastq.gz -o 02_lecturas/M3_P1_final.fastq.gz
+seqkit replace -p '.+' -r 'MC3_{nr}' 02_lecturas/MC3_sin_humano.fastq.gz -o 02_lecturas/MC3_final.fastq.gz
 
-seqkit replace -p '.+' -r '1R4_{nr}' 02_lecturas/1R4_sin_humano.fastq.gz -o 02_lecturas/1R4_final.fastq.gz
 ```
 
 > **Comentario:**
-> - Igual que en la Semana 05: `-p '.+'` toma el nombre completo de cada lectura y `-r 'M3_P1_{nr}'` lo reemplaza por el nombre de la muestra y un número correlativo (`M3_P1_1`, `M3_P1_2`...).
+> - Igual que en la Semana 05: `-p '.+'` toma el nombre completo de cada lectura y `-r 'MC3_{nr}'` lo reemplaza por el nombre de la muestra y un número correlativo (`MC3_1`, `MC3_2`...).
 > - Dorado puede dividir una lectura en dos y dejar dos lecturas con el mismo identificador; Flye y otros programas fallan o descartan lecturas cuando hay nombres repetidos. Además, con el prefijo de la muestra se sabe de dónde viene cada lectura.
-> - **`M3_P1_final.fastq.gz` y `1R4_final.fastq.gz` son las lecturas que se usan en el resto de la práctica.**
+> - **`MC3_final.fastq.gz` es el archivo de lecturas que se usa en el resto de la práctica.**
 
 ### Estadísticas de las lecturas en cada etapa
 
@@ -460,7 +416,7 @@ LC_ALL=C awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i} {sub(/.*\//,"
 > - Con el `Number of reads` de NanoPlot (crudas) y el `num_seqs` de estas filas, calcule qué porcentaje de lecturas se perdió en el filtrado y cuántas lecturas humanas se retiraron. En suelo, la fracción humana suele ser menor al 1 %; un valor mucho mayor indica contaminación durante la manipulación.
 
 
-**Ejemplo con MC3 — lecturas en cada etapa:**
+**Resultado con MC3 — lecturas en cada etapa:**
 
 ```bash
 LC_ALL=C awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i} {sub(/.*\//,"",$1); print $1, $c["num_seqs"], $c["sum_len"], $c["avg_len"], $c["N50"], $c["AvgQual"]}' 01_qc/seqkit_lecturas.tsv | column -t
@@ -480,7 +436,7 @@ MC3_sin_humano.fastq.gz  62239     365329238  5869.8   8045  19.96
 
 ### Clasificación de las lecturas con Kraken2
 
-**Ejemplo con MC3:**
+**Resultado con MC3:**
 
 ```bash
 conda activate shotgun
@@ -505,34 +461,29 @@ Loading database information... done.
 Kraken2 carga la base completa en la RAM: **87 GB por proceso**, casi la mitad de la memoria del servidor. Por eso solo puede correr **un grupo a la vez**. El docente indica el turno de cada grupo; espere el suyo.
 
 ```bash
-kraken2 --db /data/db/kraken2/k2_pluspf --threads 10 --use-names --output 03_kraken2/M3_P1.kraken --report 03_kraken2/M3_P1.report 02_lecturas/M3_P1_final.fastq.gz
+kraken2 --db /data/db/kraken2/k2_pluspf --threads 10 --use-names --output 03_kraken2/MC3.kraken --report 03_kraken2/MC3.report 02_lecturas/MC3_final.fastq.gz
 ```
 
-> **Comentario:** clasifique **solo su muestra propia** (cambie `M3_P1` por ella). Tarda ~7 minutos. Al terminar, avise al docente para que pase el turno al grupo siguiente. Son 6 turnos, ~45 minutos en total.
+> **Comentario:** clasifique **solo su muestra propia** (cambie `MC3` por ella). Tarda ~7 minutos. Al terminar, avise al docente para que pase el turno al grupo siguiente. Son 6 turnos, ~45 minutos en total.
 
 Suba su reporte a la carpeta común, para que los demás grupos lo usen:
 
 ```bash
-cp 03_kraken2/M3_P1.report /data/2026_2/metagenomics/shotgun/kraken2/
+cp 03_kraken2/MC3.report /data/2026_2/metagenomics/shotgun/kraken2/
 
 ls -lh /data/2026_2/metagenomics/shotgun/kraken2/
 ```
 
-Cuando su grupo par haya subido su reporte, cópielo desde la carpeta común:
+Cuando su grupo par haya subido su reporte, cópielo desde la carpeta común (cambie `M3_P2` por la muestra de su par):
 
 ```bash
-cp /data/2026_2/metagenomics/shotgun/kraken2/1R4.report 03_kraken2/
+cp /data/2026_2/metagenomics/shotgun/kraken2/M3_P2.report 03_kraken2/
 ```
 
 > **Comentario:** solo se comparten los `.report` (unos KB), no los `.kraken` (una línea por lectura, cientos de MB). No sobrescriba el reporte de otro grupo: si su muestra ya está en la carpeta común, cópiela en vez de volver a clasificarla.
 
 ### Lecturas por dominio
 
-```bash
-awk -F'\t' '$4=="U" || $4=="D" {n=$6; gsub(/^ +/,"",n); print $1"\t"$2"\t"n}' 03_kraken2/M3_P1.report
-
-awk -F'\t' '$4=="U" || $4=="D" {n=$6; gsub(/^ +/,"",n); print $1"\t"$2"\t"n}' 03_kraken2/1R4.report
-```
 
 > **Comentario:**
 > - **Comando:** el reporte de Kraken2 tiene 6 columnas: (1) porcentaje de lecturas del clado, (2) lecturas del clado, (3) lecturas asignadas directamente a ese taxón, (4) código del rango (`U` sin clasificar, `D` dominio, `P` filo, `C` clase, `O` orden, `F` familia, `G` género, `S` especie), (5) identificador del NCBI y (6) nombre, sangrado con espacios según su nivel. `awk` conserva las filas de rango `U` y `D`, y `gsub` quita los espacios del nombre.
@@ -541,7 +492,7 @@ awk -F'\t' '$4=="U" || $4=="D" {n=$6; gsub(/^ +/,"",n); print $1"\t"$2"\t"n}' 03
 >   - Compare las dos muestras. ¿Cuál tiene más lecturas eucariotas? En la rizosfera se espera más ADN de hongos y de la planta.
 
 
-**Ejemplo con MC3 — lecturas por dominio:**
+**Resultado con MC3 — lecturas por dominio:**
 
 ```bash
 awk -F'\t' '$4=="U" || $4=="D" {n=$6; gsub(/^ +/,"",n); print $1"\t"$2"\t"n}' 03_kraken2/MC3.report
@@ -557,11 +508,10 @@ awk -F'\t' '$4=="U" || $4=="D" {n=$6; gsub(/^ +/,"",n); print $1"\t"$2"\t"n}' 03
 ### Gráfico de Krona con las dos muestras
 
 ```bash
-kreport2krona.py -r 03_kraken2/M3_P1.report -o 03_kraken2/M3_P1.krona
+kreport2krona.py -r 03_kraken2/MC3.report -o 03_kraken2/MC3.krona
 
-kreport2krona.py -r 03_kraken2/1R4.report -o 03_kraken2/1R4.krona
 
-ktImportText 03_kraken2/M3_P1.krona,M3_P1 03_kraken2/1R4.krona,1R4 -o 03_kraken2/krona_grupo1.html
+ktImportText 03_kraken2/MC3.krona,MC3 -o 03_kraken2/krona_grupo1.html
 ```
 
 > **Comentario:**
@@ -591,9 +541,6 @@ La misma muestra de suelo se analizó con dos métodos. El 16S amplifica un solo
 
 **Géneros bacterianos según Kraken2 (shotgun):**
 
-```bash
-LC_ALL=C awk -F'\t' '{n=$6; gsub(/^ +/,"",n)} $4=="D"{dom=n; if(n=="Bacteria") b=$2} $4=="G" && dom=="Bacteria"{r[n]=$2} END{for(g in r) printf "%s\t%.2f\n", g, r[g]/b*100}' 03_kraken2/M3_P1.report | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
-```
 
 > **Comentario:**
 > - **Comando:** el reporte recorre el árbol de arriba abajo. Cada vez que encuentra un dominio (`$4=="D"`), `awk` guarda su nombre en `dom`, y si es *Bacteria*, guarda sus lecturas en `b`. Luego, para cada género que cuelga de *Bacteria*, guarda sus lecturas. Al final divide las lecturas de cada género entre las de *Bacteria* y multiplica por 100.
@@ -601,7 +548,7 @@ LC_ALL=C awk -F'\t' '{n=$6; gsub(/^ +/,"",n)} $4=="D"{dom=n; if(n=="Bacteria") b
 > - `LC_ALL=C`: igual que en la Semana 13, evita que la configuración en español del servidor lea mal los decimales.
 
 
-**Ejemplo con MC3 — géneros bacterianos según Kraken2:**
+**Resultado con MC3 — géneros bacterianos según Kraken2:**
 
 ```bash
 LC_ALL=C awk -F'\t' '{n=$6; gsub(/^ +/,"",n)} $4=="D"{dom=n; if(n=="Bacteria") b=$2} $4=="G" && dom=="Bacteria"{r[n]=$2} END{for(g in r) printf "%s\t%.2f\n", g, r[g]/b*100}' 03_kraken2/MC3.report | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
@@ -627,15 +574,15 @@ Streptococcus   0.02
 > - Tres géneros suman el 95 % de las lecturas bacterianas: *Carnobacterium* (41,9 %), *Pseudomonas* (29,1 %) y *Leuconostoc* (24,1 %).
 > - **Contraste con el 16S de la misma muestra:** el perfil EMU de MC3 era ~50 % *Exiguobacterium* y ~33 % *Leuconostoc*, con *Carnobacterium* y *Pseudomonas* como minoritarios. En el shotgun, *Exiguobacterium* cae a 0,07 %. *Leuconostoc* coincide entre métodos; *Exiguobacterium* no. Es un caso extremo de lo que se discute abajo: el resultado depende del método, y conviene confirmarlo con una tercera evidencia (los MAGs y metaQUAST de las secciones 7 y 8 apuntan en la misma dirección que Kraken2).
 
-**Géneros según EMU (16S, Semana 13), para la misma muestra:**
+**Géneros según EMU (16S, Semana 13), para la misma muestra (con sus muestras):**
 
 ```bash
-LC_ALL=C awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; next} $c["tax_id"] ~ /^[0-9]+$/ {g=($c["genus"]=="") ? "Sin_genero" : $c["genus"]; a[g]+=$c["abundance"]*100} END{for(g in a) printf "%s\t%.2f\n", g, a[g]}' /data/2026_2/metagenomics/metataxonomic/taxonomy/grupo1/barcode94_rel-abundance.tsv | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
+LC_ALL=C awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; next} $c["tax_id"] ~ /^[0-9]+$/ {g=($c["genus"]=="") ? "Sin_genero" : $c["genus"]; a[g]+=$c["abundance"]*100} END{for(g in a) printf "%s\t%.2f\n", g, a[g]}' /data/2026_2/metagenomics/metataxonomic/taxonomy/grupoN/barcodeXX_rel-abundance.tsv | LC_ALL=C sort -t$'\t' -k2,2gr | head -n 15
 ```
 
 > **Comentario:**
-> - **Comando:** lee la tabla de EMU de la Semana 13 (`barcode94` = M3_P1), ubica las columnas por su nombre, omite las filas que no son taxones (`unmapped`, `mapped_unclassified`...) y suma la abundancia de todas las especies de cada género.
-> - Cambie la carpeta (`grupo1`) y el barcode por los de su muestra (tabla de la sección 2). La segunda muestra del grupo 1 (`1R4`) está en la carpeta del grupo 2 o del grupo 6; búsquela con `ls /data/2026_2/metagenomics/metataxonomic/taxonomy/grupo*/`.
+> - **Comando:** lee la tabla de EMU de la Semana 13 de la misma muestra, ubica las columnas por su nombre, omite las filas que no son taxones (`unmapped`, `mapped_unclassified`...) y suma la abundancia de todas las especies de cada género.
+> - Este paso se hace con sus muestras de suelo (MC3 no tiene tabla de EMU en el servidor). Cambie `grupoN` y `barcodeXX` por la carpeta y el barcode de su muestra en la Semana 13 (tabla de la sección 16). Si no recuerda la carpeta, búsquela con `ls /data/2026_2/metagenomics/metataxonomic/taxonomy/grupo*/`.
 > - **Qué comparar:** ¿coinciden los géneros más abundantes? Las diferencias son esperables y tienen causas conocidas:
 >   - **Número de copias del operón ribosomal:** el 16S cuenta copias del gen; un género con 10 copias por genoma aparece sobrerrepresentado frente a uno con 1 o 2. El shotgun cuenta ADN, proporcional al tamaño del genoma.
 >   - **Sesgo de los primers:** los primers 27F/1492R no amplifican igual a todos los grupos; el shotgun no amplifica.
@@ -647,7 +594,7 @@ LC_ALL=C awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; next} $c["tax_id"] ~ /^[0
 ## 7. Ensamblaje del metagenoma con Flye y metaMDBG
 
 ```bash
-flye --nano-hq 02_lecturas/M3_P1_final.fastq.gz --meta --threads 10 --out-dir 04_ensamblaje/M3_P1_flye
+flye --nano-hq 02_lecturas/MC3_final.fastq.gz --meta --threads 10 --out-dir 04_ensamblaje/MC3_flye
 ```
 
 > **Comentario:**
@@ -657,24 +604,21 @@ flye --nano-hq 02_lecturas/M3_P1_final.fastq.gz --meta --threads 10 --out-dir 04
 > - Con MC3 tardó 5,5 min y usó 1,2 GB de RAM; con un suelo, ~2 min. **Ensamble una muestra a la vez.**
 
 ```bash
-flye --nano-hq 02_lecturas/1R4_final.fastq.gz --meta --threads 10 --out-dir 04_ensamblaje/1R4_flye
+flye --nano-hq --meta --threads 10 --out-dir
 ```
 
 ### Copiar los ensamblajes con nombres cortos
 
 ```bash
-cp 04_ensamblaje/M3_P1_flye/assembly.fasta 04_ensamblaje/M3_P1_assembly.fasta
+cp 04_ensamblaje/MC3_flye/assembly.fasta 04_ensamblaje/MC3_flye.fasta
 
-cp 04_ensamblaje/1R4_flye/assembly.fasta 04_ensamblaje/1R4_assembly.fasta
+cp
 ```
 
 > **Comentario:** a diferencia de la Semana 05, se copia (`cp`) en lugar de mover (`mv`), para que la carpeta de Flye quede completa. **Los archivos `_assembly.fasta` son la entrada de las secciones 8 a 15.**
 
 ### Estadísticas del ensamblaje según Flye
 
-```bash
-tail -n 12 04_ensamblaje/M3_P1_flye/flye.log
-```
 
 > **Comentario:**
 > - **Qué revisar en la salida:** el bloque `Assembly statistics` del final del registro, el mismo de la Semana 05: `Total length`, `Fragments`, `Fragments N50`, `Largest frg` y `Mean coverage`.
@@ -682,7 +626,7 @@ tail -n 12 04_ensamblaje/M3_P1_flye/flye.log
 > - `Total length` no es el tamaño de un genoma, sino la suma de los fragmentos de todos los genomas que se pudieron ensamblar.
 
 
-**Ejemplo con MC3 — estadísticas de Flye:**
+**Resultado con MC3 — estadísticas de Flye:**
 
 ```bash
 tail -n 12 04_ensamblaje/MC3_flye/flye.log
@@ -704,25 +648,20 @@ tail -n 12 04_ensamblaje/MC3_flye/flye.log
 ### Contigs más largos y contigs circulares
 
 ```bash
-grep -v "^#" 04_ensamblaje/M3_P1_flye/assembly_info.txt | sort -t$'\t' -k2,2nr | head -n 10 | cut -f 1-4
+grep -v "^#" 04_ensamblaje/MC3_flye/assembly_info.txt | sort -t$'\t' -k2,2nr | head -n 10 | cut -f 1-4
 ```
 
 > **Comentario:**
 > - **Comando:** `grep -v "^#"` quita el encabezado de `assembly_info.txt` (visto en la Semana 05), `sort -k2,2nr` ordena por la columna 2 (longitud) de mayor a menor y `cut -f 1-4` deja el nombre, la longitud, la cobertura y la circularidad.
 > - **Qué revisar en la salida:** los contigs más largos suelen tener también la cobertura más alta: pertenecen a las especies más abundantes de la muestra. Un contig de varios Mb en un suelo puede ser casi un cromosoma completo.
 
-```bash
-awk -F'\t' '!/^#/ && $4=="Y"' 04_ensamblaje/M3_P1_flye/assembly_info.txt | wc -l
-
-awk -F'\t' '!/^#/ && $4=="Y"' 04_ensamblaje/M3_P1_flye/assembly_info.txt | sort -t$'\t' -k2,2nr | head -n 10 | cut -f 1-4
-```
 
 > **Comentario:**
 > - **Comando:** el primero cuenta los contigs circulares (columna 4 = `Y`); el segundo lista los 10 más largos.
 > - **Qué revisar en la salida:** en un metagenoma, un contig circular de 1 a 200 kb suele ser un **plásmido** o un **genoma de fago** completo; uno de varios Mb, un cromosoma cerrado. Anote los nombres de estos contigs: en la sección 14 verá si MOB-suite los reconoce como plásmidos.
 
 
-**Ejemplo con MC3 — contigs largos y circulares:**
+**Resultado con MC3 — contigs largos y circulares:**
 
 ```bash
 grep -v "^#" 04_ensamblaje/MC3_flye/assembly_info.txt | sort -t$'\t' -k2,2nr | head -n 10 | cut -f 1-4
@@ -757,7 +696,6 @@ contig_71       3074    3       Y
 > - Los dos contigs mayores (3,4 y 2,0 Mb) tienen la cobertura más alta (44x y 40x): son las especies más abundantes. `contig_25`, de 2,04 Mb, es **circular**: un cromosoma bacteriano completo, del tamaño de un genoma de *Leuconostoc* (~2 Mb).
 > - Los otros 6 contigs circulares miden de 3 a 43 kb: candidatos a plásmidos o fagos. `contig_141` y `contig_146` se confirman como plásmidos en la sección 14.
 
-Repita los tres comandos con `1R4`.
 
 ### Ensamblaje con metaMDBG (nanoMDBG)
 
@@ -766,14 +704,14 @@ metaMDBG ensambla en un grafo de De Bruijn construido sobre *minimizers* (k-mero
 ```bash
 conda activate metamdbg
 
-metaMDBG asm --out-dir 04_ensamblaje/M3_P1_metamdbg --in-ont 02_lecturas/M3_P1_final.fastq.gz --threads 10
+metaMDBG asm --out-dir 04_ensamblaje/MC3_metamdbg --in-ont 02_lecturas/MC3_final.fastq.gz --threads 10
 
-gunzip -c 04_ensamblaje/M3_P1_metamdbg/contigs.fasta.gz > 04_ensamblaje/M3_P1_metamdbg.fasta
+gunzip -c 04_ensamblaje/MC3_metamdbg/contigs.fasta.gz > 04_ensamblaje/MC3_metamdbg.fasta
 ```
 
 > **Comentario:** `--in-ont` indica lecturas Nanopore; `--out-dir`, la carpeta de salida. metaMDBG escribe los contigs comprimidos (`contigs.fasta.gz`); `gunzip -c` los descomprime con un nombre corto. Repita con su segunda muestra.
 
-**Ejemplo con MC3 — resumen final de metaMDBG:**
+**Resultado con MC3 — resumen final de metaMDBG:**
 
 ```bash
 metaMDBG asm --out-dir 04_ensamblaje/MC3_metamdbg --in-ont 02_lecturas/MC3_final.fastq.gz --threads 10
@@ -810,12 +748,12 @@ grep ">" 04_ensamblaje/MC3_metamdbg.fasta | head -n 3
 ```bash
 conda activate shotgun
 
-quast.py -m 1000 -t 10 -o 04_ensamblaje/quast 04_ensamblaje/M3_P1_assembly.fasta 04_ensamblaje/M3_P1_metamdbg.fasta 04_ensamblaje/1R4_assembly.fasta 04_ensamblaje/1R4_metamdbg.fasta
+quast.py -m 1000 -t 10 -o 04_ensamblaje/quast 04_ensamblaje/MC3_flye.fasta 04_ensamblaje/MC3_metamdbg.fasta
 
 cat 04_ensamblaje/quast/report.txt
 ```
 
-**Ejemplo con MC3:**
+**Resultado con MC3:**
 
 ```bash
 cat 04_ensamblaje/quast/report.txt
@@ -853,14 +791,14 @@ Se usan cinco genomas de referencia, elegidos a partir de los perfiles 16S de lo
 | *Ca.* Koribacter versatilis Ellin345 | GCF_000014005.1 | Rizosfera de arándano |
 
 ```bash
-metaquast.py -m 1000 -t 10 -r /data/2026_2/metagenomics/shotgun/references/ -o 04_ensamblaje/metaquast 04_ensamblaje/M3_P1_assembly.fasta 04_ensamblaje/M3_P1_metamdbg.fasta 04_ensamblaje/1R4_assembly.fasta 04_ensamblaje/1R4_metamdbg.fasta
+metaquast.py -m 1000 -t 10 -r /data/2026_2/metagenomics/shotgun/references/ -o 04_ensamblaje/metaquast 04_ensamblaje/MC3_flye.fasta 04_ensamblaje/MC3_metamdbg.fasta
 
 cat 04_ensamblaje/metaquast/summary/TXT/Genome_fraction.txt
 ```
 
 > **Comentario:** `-r` indica la carpeta con los genomas de referencia. metaQUAST alinea los contigs contra cada uno y calcula, entre otras métricas, la **fracción del genoma** (`Genome fraction`): qué porcentaje de cada referencia quedó cubierto por los contigs.
 
-**Ejemplo con MC3:**
+**Resultado con MC3:**
 
 ```bash
 cat 04_ensamblaje/metaquast/summary/TXT/Genome_fraction.txt
@@ -892,7 +830,7 @@ Largest alignment            519773        552869
 > - **Errores de ensamblaje:** metaMDBG tiene menos ensamblajes erróneos (36 frente a 55), menos contigs con errores (5 frente a 11) y menos duplicación (1,17 frente a 1,41: Flye ensambló algunas regiones dos veces). Aquí metaMDBG es más preciso.
 > - Los ~2 000 *mismatches* por 100 kb no son errores del ensamblaje: la cepa del masato y la cepa de referencia de *L. mesenteroides* difieren en ~2 % de su secuencia.
 
-> **Para profundizar (opcional):** abra `04_ensamblaje/M3_P1_flye/assembly_graph.gfa` en Bandage, como en la Semana 05. El grafo de un metagenoma es un conjunto de muchos componentes desconectados, uno o varios por especie.
+> **Para profundizar (opcional):** abra `04_ensamblaje/MC3_flye/assembly_graph.gfa` en Bandage, como en la Semana 05. El grafo de un metagenoma es un conjunto de muchos componentes desconectados, uno o varios por especie.
 
 ## 8. Binning y evaluación de MAGs
 
@@ -901,9 +839,9 @@ El *binning* agrupa los contigs que probablemente provienen del mismo genoma. Ca
 ### Alinear las lecturas contra los contigs
 
 ```bash
-minimap2 -ax map-ont -t 10 04_ensamblaje/M3_P1_assembly.fasta 02_lecturas/M3_P1_final.fastq.gz | samtools sort -@ 4 -o 05_binning/M3_P1.sorted.bam -
+minimap2 -ax map-ont -t 10 04_ensamblaje/MC3_flye.fasta 02_lecturas/MC3_final.fastq.gz | samtools sort -@ 4 -o 05_binning/MC3_flye.sorted.bam -
 
-samtools index 05_binning/M3_P1.sorted.bam
+samtools index 05_binning/MC3_flye.sorted.bam
 ```
 
 > **Comentario:**
@@ -911,16 +849,13 @@ samtools index 05_binning/M3_P1.sorted.bam
 > - `samtools sort -@ 4 -o ... -`: ordena los alineamientos por posición y los guarda en formato BAM (binario). `-@ 4` son hilos adicionales; `-` indica que la entrada viene de la tubería.
 > - `samtools index`: crea el índice (`.bai`) que necesitan los programas siguientes. En la guía anterior el comando tenía `-@` sin número, lo que da error.
 
-```bash
-samtools flagstat -@ 4 05_binning/M3_P1.sorted.bam
-```
 
 > **Comentario:**
 > - **Qué revisar en la salida:** la línea `primary mapped` indica qué porcentaje de las lecturas se alineó a algún contig. Es una medida de **cuánto de la comunidad quedó representado en el ensamblaje**.
 > - En un aislamiento este valor supera el 95 %. En un suelo puede quedar entre 20 y 60 %: el resto de las lecturas viene de especies poco abundantes que no se ensamblaron.
 
 
-**Ejemplo con MC3 — flagstat (ensamblaje de Flye):**
+**Resultado con MC3 — flagstat (ensamblaje de Flye):**
 
 ```bash
 samtools flagstat -@ 4 05_binning/MC3_flye.sorted.bam
@@ -939,29 +874,44 @@ samtools flagstat -@ 4 05_binning/MC3_flye.sorted.bam
 ### Calcular la cobertura de cada contig
 
 ```bash
-jgi_summarize_bam_contig_depths --outputDepth 05_binning/M3_P1_depth.txt 05_binning/M3_P1.sorted.bam
+jgi_summarize_bam_contig_depths --outputDepth 05_binning/MC3_flye_depth.txt 05_binning/MC3_flye.sorted.bam
 
-head -n 5 05_binning/M3_P1_depth.txt
+head -n 5 05_binning/MC3_flye_depth.txt
 ```
 
-> **Comentario:** la tabla tiene una fila por contig con su nombre (`contigName`), su longitud (`contigLen`), la profundidad media en todas las muestras (`totalAvgDepth`) y, para el BAM, la profundidad (`M3_P1.sorted.bam`) y su varianza.
+> **Comentario:** la tabla tiene una fila por contig con su nombre (`contigName`), su longitud (`contigLen`), la profundidad media en todas las muestras (`totalAvgDepth`) y, para el BAM, la profundidad (`MC3.sorted.bam`) y su varianza.
+
+**Resultado con MC3 — tabla de coberturas:**
+
+```bash
+head -n 5 05_binning/MC3_flye_depth.txt
+
+contigName      contigLen       totalAvgDepth   MC3_flye.sorted.bam     MC3_flye.sorted.bam-var
+contig_1        410349  6.4201  6.4201  7.89176
+contig_10       11704   17.1358 17.1358 9.76931
+contig_100      242429  9.3482  9.3482  9.35725
+contig_101      201890  5.20875 5.20875 4.02094
+```
+
+> **Comentario (MC3):**
+> - Cada contig tiene una profundidad distinta: `contig_10` está a 17x y `contig_101`, a 5x. MetaBAT2 agrupa los contigs con profundidad y composición parecidas; con una sola muestra hay una sola columna de cobertura, y la composición (tetranucleótidos) pesa más.
 
 ### Agrupar los contigs con MetaBAT2
 
 ```bash
-metabat2 -m 1500 -t 10 -i 04_ensamblaje/M3_P1_assembly.fasta -a 05_binning/M3_P1_depth.txt -o 05_binning/M3_P1_bins/M3_P1
+metabat2 -m 1500 -t 10 -i 04_ensamblaje/MC3_flye.fasta -a 05_binning/MC3_flye_depth.txt -o 05_binning/MC3_flye_bins/MC3_flye
 
-ls 05_binning/M3_P1_bins
+ls 05_binning/MC3_flye_bins
 ```
 
 > **Comentario:**
 > - `-m 1500`: longitud mínima de contig para entrar al binning (1 500 pb es el mínimo que acepta MetaBAT2). Los contigs más cortos no tienen una señal de tetranucleótidos confiable.
 > - `-i` y `-a`: el ensamblaje y la tabla de coberturas.
-> - `-o 05_binning/M3_P1_bins/M3_P1`: carpeta y prefijo de los bins (`M3_P1.1.fa`, `M3_P1.2.fa`...).
+> - `-o 05_binning/MC3_flye_bins/MC3_flye`: carpeta y prefijo de los bins (`MC3_flye.1.fa`, `MC3_flye.2.fa`...).
 > - **Qué revisar en la salida:** el número de bins. Con una sola muestra, MetaBAT2 solo cuenta con una cobertura por contig, y con ~1 Gb de lecturas de suelo, **es normal obtener pocos bins, o ninguno**. Si `ls` no muestra archivos, no se pudo formar ningún bin con los contigs disponibles; anótelo y continúe con la sección 9.
 
 
-**Ejemplo con MC3 — MetaBAT2:**
+**Resultado con MC3 — MetaBAT2:**
 
 ```bash
 metabat2 -m 1500 -t 10 -i 04_ensamblaje/MC3_flye.fasta -a 05_binning/MC3_flye_depth.txt -o 05_binning/MC3_flye_bins/MC3_flye
@@ -971,7 +921,7 @@ MetaBAT 2 (v2.12.1) using minContig 1500, minCV 1.0, minCVSum 1.0, maxP 95%, min
 ```
 
 > **Comentario (MC3):**
-> - Con el ensamblaje de Flye se formaron 7 bins que suman 16,6 Mb (80 % del ensamblaje). Con el de metaMDBG, 6 bins y 18,7 Mb (93 %). En el suelo M3_P1, MetaBAT2 no formó ningún bin.
+> - Con el ensamblaje de Flye se formaron 7 bins que suman 16,6 Mb (80 % del ensamblaje). Con el de metaMDBG, 6 bins y 18,7 Mb (93 %). En el suelo MC3, MetaBAT2 no formó ningún bin.
 
 ### Evaluar los bins con CheckM2
 
@@ -986,7 +936,7 @@ checkm2 --version
 > **Comentario:** CheckM2 está en el mismo ambiente que CheckM (`checkm`). Anote la versión para la bitácora.
 
 ```bash
-checkm2 predict --threads 10 --input 05_binning/M3_P1_bins --extension .fa --database_path /data/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd --output-directory 05_binning/M3_P1_checkm2
+checkm2 predict --threads 10 --input 05_binning/MC3_flye_bins --extension .fa --database_path /data/db/checkm2/CheckM2_database/uniref100.KO.1.dmnd --output-directory 05_binning/MC3_flye_checkm2
 ```
 
 > **Comentario:**
@@ -997,7 +947,7 @@ checkm2 predict --threads 10 --input 05_binning/M3_P1_bins --extension .fa --dat
 > - Si MetaBAT2 no produjo ningún bin, este comando termina con un error porque no encuentra archivos `.fa`; en ese caso no hay nada que evaluar.
 
 ```bash
-LC_ALL=C awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; print "Bin", "Completitud", "Contaminacion", "Modelo", "Tamano_pb", "N50", "Calidad_MIMAG"; next} {comp=$c["Completeness"]; cont=$c["Contamination"]; q=(comp>=90 && cont<5) ? "alta" : ((comp>=50 && cont<10) ? "media" : "baja"); print $c["Name"], comp, cont, $c["Completeness_Model_Used"], $c["Genome_Size"], $c["Contig_N50"], q}' 05_binning/M3_P1_checkm2/quality_report.tsv | column -t -s $'\t'
+LC_ALL=C awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; print "Bin", "Completitud", "Contaminacion", "Modelo", "Tamano_pb", "N50", "Calidad_MIMAG"; next} {comp=$c["Completeness"]; cont=$c["Contamination"]; q=(comp>=90 && cont<5) ? "alta" : ((comp>=50 && cont<10) ? "media" : "baja"); print $c["Name"], comp, cont, $c["Completeness_Model_Used"], $c["Genome_Size"], $c["Contig_N50"], q}' 05_binning/MC3_flye_checkm2/quality_report.tsv | column -t -s $'\t'
 ```
 
 > **Comentario:**
@@ -1010,7 +960,7 @@ LC_ALL=C awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i; print "Bin", 
 > - Un bin con contaminación alta junta contigs de varias especies; uno con completitud baja es un fragmento de genoma. Solo los bins de calidad media o alta se reportan como MAGs.
 
 
-**Ejemplo con MC3 — CheckM2 con los bins de los dos ensambladores:**
+**Resultado con MC3 — CheckM2 con los bins de los dos ensambladores:**
 
 ```bash
 LC_ALL=C awk ... 05_binning/MC3_flye_checkm2/quality_report.tsv | column -t -s $'\t'
@@ -1044,9 +994,8 @@ MC3_metamdbg.6  100.0        0.58           Neural Network (Specific Model)  340
 > - Los bins de 6,2 Mb (`MC3_flye.5`, `MC3_metamdbg.1`) son grandes para una bacteria láctica; por su tamaño corresponden al genoma de *Pseudomonas*.
 > - CheckM2 usó el modelo específico (*Neural Network*) en todos los bins. La calidad **alta** según MIMAG exige además los rRNA 5S, 16S y 23S y al menos 18 tipos de tRNA: verifíquelo anotando cada MAG con Bakta (sección 9).
 
-**Repita la sección 8 con el ensamblaje de metaMDBG** (`04_ensamblaje/M3_P1_metamdbg.fasta`), cambiando `M3_P1` por `M3_P1_metamdbg` en los nombres de salida (cree antes la carpeta con `mkdir -p 05_binning/M3_P1_metamdbg_bins`), y compare el número y la calidad de los bins.
+**Repita la sección 8 con el ensamblaje de metaMDBG** (`04_ensamblaje/MC3_metamdbg.fasta`), cambiando `MC3` por `MC3_metamdbg` en los nombres de salida (cree antes la carpeta con `mkdir -p 05_binning/MC3_metamdbg_bins`), y compare el número y la calidad de los bins.
 
-Repita la sección 8 con `1R4` (cambie el nombre de la muestra en todos los archivos).
 
 > **Para profundizar (opcional):** si obtuvo un MAG de calidad media o alta, descárguelo y clasifíquelo en GTDB skani (https://gtdb.ecogenomic.org/tools/skani), como en la Semana 05. Compare el resultado con los géneros dominantes de Kraken2 y del 16S.
 
@@ -1086,26 +1035,20 @@ echo $BAKTA_DB
 > **Comentario:** igual que en la Semana 06: al activar el entorno se define `$BAKTA_DB` con la ruta de la base de datos completa.
 
 ```bash
-bakta --meta --output 06_bakta/M3_P1_bakta --prefix M3_P1 --locus-tag M3P1 --keep-contig-headers --min-contig-length 1000 --skip-sorf --skip-plot --threads 10 04_ensamblaje/M3_P1_assembly.fasta
+bakta --meta --output 06_bakta/MC3_bakta --prefix MC3 --locus-tag MC3 --keep-contig-headers --min-contig-length 1000 --skip-sorf --skip-plot --threads 10 04_ensamblaje/MC3_flye.fasta
 ```
 
 > **Comentario:**
 > - `--meta`: modo metagenoma. Pyrodigal predice los genes con modelos precalculados, en vez de entrenarse con la secuencia de entrada como haría con un genoma; un metagenoma mezcla genomas con distinto uso de codones y no sirve para entrenar.
-> - `--locus-tag M3P1`: prefijo de los genes (`M3P1_00005`...). Debe empezar con letra y tener solo letras mayúsculas y números: para `1R4` use, por ejemplo, `AR1R4`.
+> - `--locus-tag MC3`: prefijo de los genes (`MC3_00005`...). Debe empezar con letra y tener solo letras mayúsculas y números: para una muestra que empieza con número, como `1R4`, use, por ejemplo, `AR1R4`.
 > - `--keep-contig-headers`: conserva los nombres de Flye (`contig_1`, `contig_25`...), para cruzar la anotación con `assembly_info.txt`, MOB-suite y antiSMASH.
 > - `--min-contig-length 1000`: no anota contigs menores de 1 000 pb.
 > - `--skip-sorf` y `--skip-plot`: omiten la búsqueda de marcos de lectura cortos y el mapa circular. En la Semana 06 la búsqueda de sORF evaluó más de 84 000 candidatos para un solo genoma sin dejar ninguno; en un metagenoma solo alargaría la ejecución. Un mapa circular de miles de contigs no se puede leer.
 > - Tarda bastante más que con un aislamiento: el metagenoma tiene varias veces más genes.
 
-```bash
-bakta --meta --output 06_bakta/1R4_bakta --prefix 1R4 --locus-tag AR1R4 --keep-contig-headers --min-contig-length 1000 --skip-sorf --skip-plot --threads 10 04_ensamblaje/1R4_assembly.fasta
-```
 
 ### Resumen de la anotación
 
-```bash
-cat 06_bakta/M3_P1_bakta/M3_P1.txt
-```
 
 > **Comentario:**
 > - **Qué revisar en la salida:** el mismo resumen de la Semana 06 (longitud, número de contigs, GC, N50, densidad codificante, tRNA, rRNA, CDS, proteínas hipotéticas).
@@ -1115,7 +1058,7 @@ cat 06_bakta/M3_P1_bakta/M3_P1.txt
 >   - El **GC** es un promedio de toda la comunidad.
 
 
-**Ejemplo con MC3 — resumen de Bakta:**
+**Resultado con MC3 — resumen de Bakta:**
 
 ```bash
 cat 06_bakta/MC3_bakta/MC3.txt
@@ -1152,10 +1095,30 @@ oriTs: 0
 > - Proteínas hipotéticas: 1 887 de 19 747 (9,6 %), cerca del 6,9 % del *Vibrio* de la Semana 06. Las bacterias del masato están bien representadas en las bases de datos; en un suelo este porcentaje será mucho mayor.
 > - 1 sistema CRISPR con 12 espaciadores.
 
-```bash
-grep -v "^#" 06_bakta/M3_P1_bakta/M3_P1.tsv | cut -f 2 | sort | uniq -c
+**Resultado con MC3 — elementos por tipo:**
 
-grep -c "hypothetical protein" 06_bakta/M3_P1_bakta/M3_P1.tsv
+```bash
+grep -v "^#" 06_bakta/MC3_bakta/MC3.tsv | cut -f 2 | sort | uniq -c
+
+  19747 cds
+      1 crispr
+     12 crispr-repeat
+     12 crispr-spacer
+    114 ncRNA
+    203 ncRNA-region
+      6 oriC
+     82 rRNA
+      5 tmRNA
+    369 tRNA
+```
+
+> **Comentario (MC3):**
+> - Coincide con el resumen. Los 82 rRNA y 369 tRNA corresponden a varios genomas: un *Leuconostoc* tiene unos 4 operones ribosomales y una *Pseudomonas*, unos 6. El CRISPR aparece desglosado en el arreglo, sus 12 repeticiones y sus 12 espaciadores.
+
+```bash
+grep -v "^#" 06_bakta/MC3_bakta/MC3.tsv | cut -f 2 | sort | uniq -c
+
+grep -c "hypothetical protein" 06_bakta/MC3_bakta/MC3.tsv
 ```
 
 > **Comentario:** mismos comandos de la Semana 06: el primero cuenta los elementos por tipo y el segundo, las proteínas hipotéticas. Calcule el porcentaje de hipotéticas (hipotéticas / CDS × 100) para las dos muestras.
@@ -1169,11 +1132,10 @@ Como en la Semana 06, envíe estos trabajos **apenas tenga la anotación de Bakt
 ```bash
 conda activate quality
 
-grep -c ">" 06_bakta/M3_P1_bakta/M3_P1.faa 06_bakta/1R4_bakta/1R4.faa
+grep -c ">" 06_bakta/MC3_bakta/MC3.faa
 
-seqkit seq -m 5000 04_ensamblaje/M3_P1_assembly.fasta > 11_antismash/M3_P1_contigs_5kb.fasta
+seqkit seq -m 5000 04_ensamblaje/MC3_flye.fasta > 11_antismash/MC3_contigs_5kb.fasta
 
-seqkit seq -m 5000 04_ensamblaje/1R4_assembly.fasta > 11_antismash/1R4_contigs_5kb.fasta
 
 seqkit stats 11_antismash/*_contigs_5kb.fasta
 ```
@@ -1185,7 +1147,6 @@ seqkit stats 11_antismash/*_contigs_5kb.fasta
 
 ### eggNOG-mapper
 
-Envíe cada proteoma (`M3_P1.faa` y `1R4.faa`) como en la Semana 06: *Protein sequences*, versión recomendada. El servidor admite **un solo trabajo en ejecución por correo**, así que envíe cada muestra desde el correo de un integrante distinto.
 
 <img width="1692" height="1488" alt="image" src="https://github.com/user-attachments/assets/b3133113-da4f-4714-8636-f315a2a63a88" />
 
@@ -1199,7 +1160,6 @@ Envíe cada proteoma (`M3_P1.faa` y `1R4.faa`) como en la Semana 06: *Protein se
 
 ### antiSMASH
 
-Entre a https://antismash.secondarymetabolites.org/, cargue `M3_P1_contigs_5kb.fasta`, deje *Detection strictness* en `relaxed`, active *All on* en *Extra features* y envíe. Repita con `1R4_contigs_5kb.fasta`.
 
 <img width="3024" height="1437" alt="image" src="https://github.com/user-attachments/assets/682dc1a5-ac17-4e1a-8191-358f13b4a89c" />
 
@@ -1216,11 +1176,11 @@ cd ~/metagenomics/shotgun
 ### Distribución de categorías COG
 
 ```bash
-grep -v "^#" 06_bakta/M3_P1_bakta/M3_P1.tsv | awk -F'\t' '$2=="cds"{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^COG:[A-Z]+$/){sub("COG:","",a[j]); m=split(a[j],b,""); for(k=1;k<=m;k++) print b[k]}}' | sort | uniq -c | sort -k1,1nr > 07_kegg/M3_P1_cog_counts.txt
+grep -v "^#" 06_bakta/MC3_bakta/MC3.tsv | awk -F'\t' '$2=="cds"{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^COG:[A-Z]+$/){sub("COG:","",a[j]); m=split(a[j],b,""); for(k=1;k<=m;k++) print b[k]}}' | sort | uniq -c | sort -k1,1nr > 07_kegg/MC3_cog_counts.txt
 
-grep -v "^#" 06_bakta/1R4_bakta/1R4.tsv | awk -F'\t' '$2=="cds"{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^COG:[A-Z]+$/){sub("COG:","",a[j]); m=split(a[j],b,""); for(k=1;k<=m;k++) print b[k]}}' | sort | uniq -c | sort -k1,1nr > 07_kegg/1R4_cog_counts.txt
+grep -v "^#" | awk -F'\t' '$2=="cds"{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^COG:[A-Z]+$/){sub("COG:","",a[j]); m=split(a[j],b,""); for(k=1;k<=m;k++) print b[k]}}' | sort | uniq -c | sort -k1,1nr >
 
-paste 07_kegg/M3_P1_cog_counts.txt 07_kegg/1R4_cog_counts.txt | head -n 15
+paste 07_kegg/MC3_cog_counts.txt | head -n 15
 ```
 
 > **Comentario:**
@@ -1229,7 +1189,7 @@ paste 07_kegg/M3_P1_cog_counts.txt 07_kegg/1R4_cog_counts.txt | head -n 15
 > - Para comparar las dos muestras, convierta los conteos a porcentajes del total de cada muestra (en Excel o R): los metagenomas tienen distinto número de genes. Con esos porcentajes elabore el gráfico de barras de la bitácora.
 
 
-**Ejemplo con MC3 — categorías COG:**
+**Resultado con MC3 — categorías COG:**
 
 ```bash
 cat 07_kegg/MC3_cog_counts.txt | head -n 8
@@ -1250,9 +1210,9 @@ cat 07_kegg/MC3_cog_counts.txt | head -n 8
 ### KO de cada proteína (Bakta)
 
 ```bash
-grep -v "^#" 06_bakta/M3_P1_bakta/M3_P1.tsv | awk -F'\t' '{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^KEGG:K[0-9]+$/){sub("KEGG:","",a[j]); print $6"\t"a[j]}}' > 07_kegg/M3_P1_ko_bakta.txt
+grep -v "^#" 06_bakta/MC3_bakta/MC3.tsv | awk -F'\t' '{n=split($9,a,", "); for(j=1;j<=n;j++) if(a[j] ~ /^KEGG:K[0-9]+$/){sub("KEGG:","",a[j]); print $6"\t"a[j]}}' > 07_kegg/MC3_ko_bakta.txt
 
-cut -f 2 07_kegg/M3_P1_ko_bakta.txt | sort -u | wc -l
+cut -f 2 07_kegg/MC3_ko_bakta.txt | sort -u | wc -l
 ```
 
 > **Comentario:** mismo comando de la Semana 06: extrae el locus tag y el KO de la tabla de Bakta en el formato de dos columnas que acepta KEGG Mapper. El segundo comando cuenta los KO distintos. Repita con `1R4`.
@@ -1264,14 +1224,14 @@ cut -f 2 07_kegg/M3_P1_ko_bakta.txt | sort -u | wc -l
 **Figura 11.** Página de resultados de eggNOG-mapper. Descargue *Functional annotations* (`query.emapper.annotations`) y renómbrelo con el nombre de su muestra. *(imagen de referencia de la Semana 06, con el genoma `m01`)*
 
 
-Cuando termine el trabajo de eggNOG-mapper, descargue el archivo de anotaciones, súbalo a `07_kegg/` como `M3_P1.emapper.annotations` y extraiga los KO con los comandos de la Semana 06:
+Cuando termine el trabajo de eggNOG-mapper, descargue el archivo de anotaciones, súbalo a `07_kegg/` como `MC3.emapper.annotations` y extraiga los KO con los comandos de la Semana 06:
 
 ```bash
-grep -v "^##" 07_kegg/M3_P1.emapper.annotations > 07_kegg/M3_P1_eggnog.tsv
+grep -v "^##" 07_kegg/MC3.emapper.annotations > 07_kegg/MC3_eggnog.tsv
 
-awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) if($i=="KEGG_ko") c=i; next} $c!="-" && $c!="" {n=split($c,a,","); for(j=1;j<=n;j++){sub("ko:","",a[j]); print $1"\t"a[j]}}' 07_kegg/M3_P1_eggnog.tsv > 07_kegg/M3_P1_ko.txt
+awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) if($i=="KEGG_ko") c=i; next} $c!="-" && $c!="" {n=split($c,a,","); for(j=1;j<=n;j++){sub("ko:","",a[j]); print $1"\t"a[j]}}' 07_kegg/MC3_eggnog.tsv > 07_kegg/MC3_ko.txt
 
-cut -f 2 07_kegg/M3_P1_ko.txt | sort -u | wc -l
+cut -f 2 07_kegg/MC3_ko.txt | sort -u | wc -l
 ```
 
 > **Comentario:** como en la Semana 06, eggNOG-mapper asigna KO a muchas más proteínas que Bakta, porque transfiere la anotación por ortología. Si su trabajo aún no termina, avance con la tabla de Bakta e indique en la bitácora con cuál construyó los mapas.
@@ -1296,10 +1256,10 @@ Cargue la tabla de KO de cada muestra en KEGG Mapper Reconstruct (https://www.ge
 
 ```bash
 for g in nifH nifD nifK gcd pqqB pqqC pqqD pqqE phoA phoD appA phnC acdS ipdC budA budB budC otsA otsB; do
-  awk -F'\t' -v g="$g" '!/^#/ && $2=="cds" && tolower($7)==tolower(g){n++; ids=ids" "$6} END{print g"\t"n+0"\t"ids}' 06_bakta/M3_P1_bakta/M3_P1.tsv
-done > 08_pgp/M3_P1_pgp_genes.txt
+  awk -F'\t' -v g="$g" '!/^#/ && $2=="cds" && tolower($7)==tolower(g){n++; ids=ids" "$6} END{print g"\t"n+0"\t"ids}' 06_bakta/MC3_bakta/MC3.tsv
+done > 08_pgp/MC3_pgp_genes.txt
 
-cat 08_pgp/M3_P1_pgp_genes.txt
+cat 08_pgp/MC3_pgp_genes.txt
 ```
 
 > **Comentario:**
@@ -1308,10 +1268,9 @@ cat 08_pgp/M3_P1_pgp_genes.txt
 > - **Qué revisar en la salida:** gen, número de copias y locus tags. En un metagenoma, varias copias de un gen suelen venir de **especies distintas**, no de duplicaciones.
 > - Para comparar las dos muestras, normalice: copias del gen por cada 10 000 CDS de la muestra.
 
-Repita con `1R4`.
 
 
-**Ejemplo con MC3 — búsqueda dirigida (genes con al menos una copia):**
+**Resultado con MC3 — búsqueda dirigida (genes con al menos una copia):**
 
 ```bash
 cat 08_pgp/MC3_pgp_genes.txt | awk '$2>0'
@@ -1330,9 +1289,8 @@ budA    6        MC3_003592 MC3_008831 MC3_010986 MC3_011393 MC3_015113 MC3_0167
 ### Barrido global con PGPg_finder
 
 ```bash
-cp 04_ensamblaje/M3_P1_assembly.fasta 08_pgp/genomas/M3_P1.fasta
+cp 04_ensamblaje/MC3_flye.fasta 08_pgp/genomas/MC3.fasta
 
-cp 04_ensamblaje/1R4_assembly.fasta 08_pgp/genomas/1R4.fasta
 
 PGPg_finder -w genome_wf -i 08_pgp/genomas -o 08_pgp/pgpg -t 10 --piden 40 --qcov 70
 ```
@@ -1349,6 +1307,29 @@ cat 08_pgp/pgpg/tables/non-normalized/gene_counts_Lv3.txt
 > **Comentario:**
 > - **Qué revisar en la salida:** las mismas categorías de nivel 3 de la Semana 06, ahora con una columna por muestra. Use las tablas y figuras **normalizadas** (`tables/normalized/` y `figures/normalized/`) para comparar las muestras: los metagenomas tienen distinto número de genes.
 > - Recuerde el punto de control de la Semana 06: muchas categorías reúnen funciones generales. Busque **diferencias entre columnas** en una misma fila.
+
+**Resultado con MC3 — PGPg_finder, nivel 3 (primeras filas):**
+
+```bash
+cat 08_pgp/pgpg/tables/non-normalized/gene_counts_Lv3.txt | head -n 12
+
+Lv3     MC3
+NITROGEN_ACQUISITION    309
+COLONIZATION-PLANT_DERIVED_SUBSTRATE_USAGE      2035
+CARBON_DIOXID_FIXATION  35
+PHOSPHATE_SOLUBILIZATION        613
+NEUTRALIZING_ABIOTIC_STRESS     1144
+POTASSIUM_SOLUBILIZATION        40
+SULFUR_ASSIMILATION|MINERALIZATION      103
+IRON_ACQUISITION        443
+HEAVY_METAL_DETOXIFICATION      404
+CE-BACTERIAL_FITNESS    550
+FLUORIDE_DETOXIFICATION 10
+```
+
+> **Comentario (MC3):**
+> - El masato, que no es un ambiente asociado a plantas, tiene 309 genes en `NITROGEN_ACQUISITION` y 613 en `PHOSPHATE_SOLUBILIZATION`. Como en la Semana 06 con *Vibrio*, estas categorías reúnen funciones generales (transporte y asimilación de nitrógeno y fosfato). Los conteos crecen con el tamaño del metagenoma: compare sus dos muestras con las tablas **normalizadas**.
+> - La salida de PGPg_finder muestra `biom: not found`: el programa no pudo generar el archivo BIOM opcional. Las tablas y los mapas de calor sí se generan.
 
 <!-- FIGURA: mapa de calor normalizado Lv3 de PGPg_finder con las dos muestras -->
 
@@ -1373,7 +1354,7 @@ rgi load --card_json /data/db/card/card.json --local
 > - `rgi load`: carga la base CARD desde el archivo `card.json` del servidor.
 
 ```bash
-rgi main --input_sequence ../04_ensamblaje/M3_P1_assembly.fasta --output_file M3_P1_rgi --input_type contig --low_quality --local --clean --num_threads 10
+rgi main --input_sequence ../04_ensamblaje/MC3_flye.fasta --output_file MC3_rgi --input_type contig --low_quality --local --clean --num_threads 10
 ```
 
 > **Comentario:**
@@ -1381,12 +1362,12 @@ rgi main --input_sequence ../04_ensamblaje/M3_P1_assembly.fasta --output_file M3
 > - `--low_quality`: usa la predicción de genes para contigs cortos o fragmentados, adecuada para un metagenoma (detecta genes incompletos en los extremos de los contigs).
 > - `--local`: usa la base cargada en `localDB/`.
 > - `--clean`: borra los archivos temporales.
-> - Genera `M3_P1_rgi.txt` (tabla) y `M3_P1_rgi.json`.
+> - Genera `MC3_rgi.txt` (tabla) y `MC3_rgi.json`.
 
 ```bash
-awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i} {print $c["Contig"], $c["Cut_Off"], $c["Best_Hit_ARO"], $c["Best_Identities"], $c["Drug Class"]}' M3_P1_rgi.txt | column -t -s $'\t' | head -n 30
+awk -F'\t' -v OFS='\t' 'NR==1{for(i=1;i<=NF;i++) c[$i]=i} {print $c["Contig"], $c["Cut_Off"], $c["Best_Hit_ARO"], $c["Best_Identities"], $c["Drug Class"]}' MC3_rgi.txt | column -t -s $'\t' | head -n 30
 
-tail -n +2 M3_P1_rgi.txt | cut -f 6 | sort | uniq -c
+tail -n +2 MC3_rgi.txt | cut -f 6 | sort | uniq -c
 ```
 
 > **Comentario:**
@@ -1397,7 +1378,7 @@ tail -n +2 M3_P1_rgi.txt | cut -f 6 | sort | uniq -c
 >   - Fíjese en qué contig está cada gen y crúcelo con MOB-suite (sección 14).
 
 
-**Ejemplo con MC3 — RGI (primeras filas):**
+**Resultado con MC3 — RGI (primeras filas):**
 
 ```bash
 tail -n +2 09_resistencia/MC3_rgi.txt | cut -f 6 | sort | uniq -c
@@ -1408,7 +1389,6 @@ tail -n +2 09_resistencia/MC3_rgi.txt | cut -f 6 | sort | uniq -c
 > **Comentario (MC3):**
 > - RGI encontró 23 hallazgos, todos `Strict` y ninguno `Perfect`, con identidades de 32 a 80 %: bombas de eflujo (`adeF`, `AbaQ`), genes de vancomicina distantes (`vanY`, `vanT`, típicos de bacterias lácticas, intrínsecamente resistentes a glicopéptidos), `rsmA` y `soxR` de *Pseudomonas*. Ninguno es un gen adquirido idéntico a uno clínico.
 
-Repita `rgi main` y los dos `awk` con `1R4`.
 
 ### Genes de virulencia con ABRicate (VFDB)
 
@@ -1417,13 +1397,13 @@ cd ~/metagenomics/shotgun
 
 conda activate abricate
 
-abricate --db vfdb --minid 80 --mincov 80 --threads 10 04_ensamblaje/M3_P1_assembly.fasta > 09_resistencia/M3_P1_vfdb.tab
+abricate --db vfdb --minid 80 --mincov 80 --threads 10 04_ensamblaje/MC3_flye.fasta > 09_resistencia/MC3_vfdb.tab
 
-abricate --db vfdb --minid 80 --mincov 80 --threads 10 04_ensamblaje/1R4_assembly.fasta > 09_resistencia/1R4_vfdb.tab
+abricate --db vfdb --minid 80 --mincov 80 --threads 10 >
 
-cut -f 2,3,4,6,10,11,14 09_resistencia/M3_P1_vfdb.tab | column -t -s $'\t'
+cut -f 2,3,4,6,10,11,14 09_resistencia/MC3_vfdb.tab | column -t -s $'\t'
 
-abricate --summary 09_resistencia/M3_P1_vfdb.tab 09_resistencia/1R4_vfdb.tab
+abricate --summary 09_resistencia/MC3_vfdb.tab
 ```
 
 > **Comentario:**
@@ -1439,9 +1419,9 @@ abricate --summary 09_resistencia/M3_P1_vfdb.tab 09_resistencia/1R4_vfdb.tab
 ```bash
 conda activate mob
 
-mob_recon --infile 04_ensamblaje/M3_P1_assembly.fasta --outdir 10_plasmidos/M3_P1_mob --num_threads 10 --force
+mob_recon --infile 04_ensamblaje/MC3_flye.fasta --outdir 10_plasmidos/MC3_mob --num_threads 10 --force
 
-cut -f 2 10_plasmidos/M3_P1_mob/contig_report.txt | sort | uniq -c
+cut -f 2 10_plasmidos/MC3_mob/contig_report.txt | sort | uniq -c
 ```
 
 > **Comentario:**
@@ -1449,7 +1429,7 @@ cut -f 2 10_plasmidos/M3_P1_mob/contig_report.txt | sort | uniq -c
 > - **Advertencia:** MOB-suite está diseñado para ensamblajes de aislamientos. En un metagenoma, `chromosome` significa solo "no se reconoció como plásmido", y la agrupación de varios contigs en un mismo plásmido (columna `primary_cluster_id`) puede unir contigs de especies distintas. Use los resultados como una lista de **contigs con marcadores plasmídicos** (replicasas y relaxasas).
 
 ```bash
-cut -f 1,2,3,6,8,10,14,17 10_plasmidos/M3_P1_mob/mobtyper_results.txt | column -t -s $'\t'
+cut -f 1,2,3,6,8,10,14,17 10_plasmidos/MC3_mob/mobtyper_results.txt | column -t -s $'\t'
 ```
 
 > **Comentario:** igual que en la Semana 06: tamaño, replicón, relaxasa, movilidad predicha (`conjugative`, `mobilizable` o `non-mobilizable`) y especie del plásmido más parecido de la base de datos.
@@ -1457,7 +1437,7 @@ cut -f 1,2,3,6,8,10,14,17 10_plasmidos/M3_P1_mob/mobtyper_results.txt | column -
 ### Cruzar los plásmidos con los contigs circulares de Flye
 
 ```bash
-awk -F'\t' 'NR==FNR{if($1!~/^#/ && $4=="Y") circ[$1]=1; next} FNR>1 && $2=="plasmid"{print $5"\t"$6"\t"$3"\t"(($5 in circ) ? "circular" : "lineal")}' 04_ensamblaje/M3_P1_flye/assembly_info.txt 10_plasmidos/M3_P1_mob/contig_report.txt | column -t -s $'\t'
+awk -F'\t' 'NR==FNR{if($1!~/^#/ && $4=="Y") circ[$1]=1; next} FNR>1 && $2=="plasmid"{print $5"\t"$6"\t"$3"\t"(($5 in circ) ? "circular" : "lineal")}' 04_ensamblaje/MC3_flye/assembly_info.txt 10_plasmidos/MC3_mob/contig_report.txt | column -t -s $'\t'
 ```
 
 > **Comentario:**
@@ -1465,10 +1445,9 @@ awk -F'\t' 'NR==FNR{if($1!~/^#/ && $4=="Y") circ[$1]=1; next} FNR>1 && $2=="plas
 > - **Qué revisar en la salida:** un contig que MOB-suite reconoce como plásmido **y** que Flye cerró en círculo es, con mucha probabilidad, un plásmido completo. Los contigs circulares que MOB-suite no reconoce (sección 7) pueden ser plásmidos sin replicón conocido, frecuentes en bacterias ambientales, o genomas de fagos.
 > - Revise si alguno de los genes de resistencia de RGI o de virulencia de ABRicate está en un contig plasmídico: un gen en un plásmido movilizable o conjugativo puede transferirse entre especies del suelo.
 
-Repita la sección con `1R4`.
 
 
-**Ejemplo con MC3 — MOB-suite y contigs circulares:**
+**Resultado con MC3 — MOB-suite y contigs circulares:**
 
 ```bash
 cut -f 1,2,3,6,8,10,14,17 10_plasmidos/MC3_mob/mobtyper_results.txt | column -t -s $'\t'
@@ -1518,7 +1497,28 @@ Abra el enlace que antiSMASH envió a su correo y revise los resultados de cada 
 
 > **Punto de control:** ¿Qué tipos de clústeres son más frecuentes en el suelo de lomas y cuáles en la rizosfera de arándano? ¿Hay clústeres de sideróforos o de compuestos antimicrobianos (NRPS, PKS, bacteriocinas) que se relacionen con la promoción del crecimiento vegetal o con el antagonismo de fitopatógenos?
 
-## Estructura de carpetas esperada al finalizar (ejemplo con el grupo 1)
+## 16. Análisis de las muestras de su grupo
+
+Repita las secciones 3 a 15 con sus dos muestras: **una propia**, que su grupo extrajo y secuenció, y **una de su grupo par** de la Semana 13. Los dos grupos de un par analizan las mismas dos muestras.
+
+| Par | Grupo | Muestra propia | Muestra del grupo par | Barcode 16S (Semana 13) | Comparación |
+|---|---|---|---|---|---|
+| G1 + G4 | 1 | M3_P1 | M3_P2 | M3_P1 = barcode94; M3_P2 = barcode82 | Punto P1 frente a P2 (lomas) |
+| | 4 | M3_P2 | M3_P1 | | |
+| G3 + G5 | 3 | M6_P1 | M5_P2 | M6_P1 = barcode86; M5_P2 = barcode78 | Punto P1 frente a P2 (lomas) |
+| | 5 | M5_P2 | M6_P1 | | |
+| G2 + G6 | 2 | 1R4 (Cordillera Negra) | 2R2 (Cordillera Blanca) | columna `codigo` de `metadata_G2_G6_MA.txt` | Cordillera Negra frente a Blanca (arándano) |
+| | 6 | 2R2 (Cordillera Blanca) | 1R4 (Cordillera Negra) | | |
+
+> **Comentario:**
+> - **Archivos:** `/data/2026_2/metagenomics/shotgun/fastq/<muestra>.fastq.gz`. En todos los comandos, reemplace `MC3` por el nombre de su muestra.
+> - **Kraken2:** clasifique **solo su muestra propia**, en el turno que indique el docente, y suba el reporte a `/data/2026_2/metagenomics/shotgun/kraken2/`. El reporte de la segunda muestra lo copia de esa carpeta cuando su grupo par lo haya subido (sección 6).
+> - **Locus tag de Bakta:** debe empezar con letra (por ejemplo, `M3P1`, `M5P2` o `AR1R4`).
+> - **PGPg_finder:** copie los ensamblajes de sus dos muestras a `08_pgp/genomas/` para que el mapa de calor las compare.
+> - **Coincidencia entre grupos:** como los dos grupos de un par analizan las mismas muestras, sus resultados deben coincidir. Si no coinciden, alguno cambió un parámetro.
+> - `3R3`, `4R4` y `MT4` quedan como muestras opcionales.
+
+## Estructura de carpetas esperada al finalizar (ejemplo con MC3)
 
 ```bash
 ~/metagenomics/shotgun/
@@ -1527,28 +1527,25 @@ Abra el enlace que antiSMASH envió a su correo y revise los resultados de cada 
 │   ├── multiqc_crudo/                 # Reporte conjunto
 │   └── seqkit_lecturas.tsv            # Lecturas en cada etapa (chopper, sin humano, final)
 ├── 02_lecturas/
-│   ├── M3_P1_chopper.fastq.gz         # Filtradas por calidad y longitud
-│   ├── M3_P1_sin_humano.fastq.gz      # Sin lecturas humanas
-│   ├── M3_P1_final.fastq.gz           # Renombradas: entrada de Kraken2, Flye y binning
-│   └── 1R4_...                        # Lo mismo para la segunda muestra
+│   ├── MC3_chopper.fastq.gz         # Filtradas por calidad y longitud
+│   ├── MC3_sin_humano.fastq.gz      # Sin lecturas humanas
+│   ├── MC3_final.fastq.gz           # Renombradas: entrada de Kraken2, Flye y binning
 ├── 03_kraken2/
-│   ├── M3_P1.report, 1R4.report       # Reportes de Kraken2 (para Pavian)
-│   ├── M3_P1.krona, 1R4.krona
+│   ├── MC3.report                    # Reporte de Kraken2 (para Pavian)
+│   ├── MC3.krona
 │   └── krona_grupo1.html              # Krona con las dos muestras
 ├── 04_ensamblaje/
-│   ├── M3_P1_flye/, 1R4_flye/         # Salida completa de Flye (assembly_info.txt, flye.log, .gfa)
-│   ├── M3_P1_assembly.fasta           # Contigs: entrada de las secciones 8 a 15
-│   ├── 1R4_assembly.fasta
+│   ├── MC3_flye/, MC3_metamdbg/      # Salida completa de Flye (assembly_info.txt, flye.log, .gfa)
+│   ├── MC3_flye.fasta           # Contigs: entrada de las secciones 8 a 15
+│   ├── MC3_metamdbg.fasta
 │   └── quast/                         # Métricas de los dos ensamblajes
 ├── 05_binning/
-│   ├── M3_P1.sorted.bam (+ .bai)      # Lecturas alineadas a los contigs
-│   ├── M3_P1_depth.txt                # Cobertura por contig
-│   ├── M3_P1_bins/                    # Bins de MetaBAT2 (.fa)
-│   ├── M3_P1_checkm2/                 # Salida de CheckM2 (quality_report.tsv)
-│   └── 1R4_...
+│   ├── MC3.sorted.bam (+ .bai)      # Lecturas alineadas a los contigs
+│   ├── MC3_flye_depth.txt                # Cobertura por contig
+│   ├── MC3_flye_bins/                    # Bins de MetaBAT2 (.fa)
+│   ├── MC3_flye_checkm2/                 # Salida de CheckM2 (quality_report.tsv)
 ├── 06_bakta/
-│   ├── M3_P1_bakta/                   # M3_P1.faa, .tsv, .gff3, .gbff, .txt
-│   └── 1R4_bakta/
+│   ├── MC3_bakta/                   # MC3.faa, .tsv, .gff3, .gbff, .txt
 ├── 07_kegg/
 │   ├── *_cog_counts.txt               # Categorías COG
 │   ├── *_ko_bakta.txt                 # KO de Bakta
